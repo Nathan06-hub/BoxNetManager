@@ -1,0 +1,14 @@
+# Compiled class files
+out/
+*.class
+
+# IntelliJ IDEA user-specific files
+.idea/workspace.xml
+.idea/shelf/
+.idea/tasks.xml
+.idea/usage.statistics.xml
+
+# OS / temporary files
+.DS_Store
+Thumbs.db
+*.dat
