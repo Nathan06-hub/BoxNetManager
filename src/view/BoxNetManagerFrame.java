@@ -132,17 +132,19 @@ public class BoxNetManagerFrame extends JFrame {
     }
 
     private JPanel creerPanneauActions() {
-        JPanel panel = new JPanel(new GridLayout(8, 1, 6, 8));
+        JPanel panel = new JPanel(new GridLayout(9, 1, 6, 6));
         panel.setBorder(new TitledBorder("Contrôle"));
         panel.setPreferredSize(new Dimension(190, 0));
 
         JButton btnAjouter = new JButton("Ajouter un appareil");
+        JButton btnEditer = new JButton("Éditer l'appareil");
         JButton btnConnecter = new JButton("Connecter");
         JButton btnDeconnecter = new JButton("Déconnecter");
         JButton btnBloquer = new JButton("Bloquer");
         JButton btnDebloquer = new JButton("Débloquer");
         JButton btnResetQuota = new JButton("Réinitialiser quota");
         JButton btnPriorite = new JButton("Modifier priorité");
+        JButton btnEcoDonnees = new JButton("Économie données");
 
         btnAjouter.addActionListener(e -> {
             AjoutAppareilDialog dialog = new AjoutAppareilDialog(this, controller);
@@ -151,6 +153,14 @@ public class BoxNetManagerFrame extends JFrame {
                 rafraichirVue();
             }
         });
+
+        btnEditer.addActionListener(e -> executerSurSelection(a -> {
+            AjoutAppareilDialog dialog = new AjoutAppareilDialog(this, controller, a);
+            dialog.setVisible(true);
+            if (dialog.isValide()) {
+                rafraichirVue();
+            }
+        }));
 
         btnConnecter.addActionListener(e -> executerSurSelection(a -> controller.connecterAppareil(a.getAdresseMac())));
         btnDeconnecter.addActionListener(e -> executerSurSelection(a -> controller.deconnecterAppareil(a.getAdresseMac())));
@@ -173,14 +183,17 @@ public class BoxNetManagerFrame extends JFrame {
             }
         }));
 
+        btnEcoDonnees.addActionListener(e -> executerSurSelection(a -> controller.basculerEconomieDonnees(a.getAdresseMac())));
+
         panel.add(btnAjouter);
+        panel.add(btnEditer);
         panel.add(btnConnecter);
         panel.add(btnDeconnecter);
         panel.add(btnBloquer);
         panel.add(btnDebloquer);
         panel.add(btnResetQuota);
         panel.add(btnPriorite);
-        panel.add(new JLabel(""));
+        panel.add(btnEcoDonnees);
 
         return panel;
     }

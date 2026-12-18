@@ -29,6 +29,12 @@ public class BoxInternetServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new Smartphone("Tel", "AA:BB:CC:11:22:34", "abc", 100));
 
+        assertThrows(IllegalArgumentException.class,
+                () -> service.ajouterAppareil(new Ordinateur("PCGW", "AA:BB:CC:11:22:35", "192.168.1.1", 100)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.ajouterAppareil(new Ordinateur("PCExt", "AA:BB:CC:11:22:36", "8.8.8.8", 100)));
+
         assertTrue(new AdresseMacInvalideException("x", "msg") instanceof BoxNetException);
     }
 
@@ -108,6 +114,8 @@ public class BoxInternetServiceTest {
         assertEquals(0.0, sessions.get(1).getConsommationMo(), 0.001);
 
         String json = service.exporterJson();
+        assertTrue(json.contains("\"appareils\""), "Le JSON doit contenir la liste des appareils.");
+        assertTrue(json.contains("\"sessions\""), "Le JSON doit contenir la liste des sessions.");
         assertFalse(json.contains(",00"), "Le JSON ne doit pas contenir de virgule décimale.");
     }
 }

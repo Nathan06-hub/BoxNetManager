@@ -75,8 +75,11 @@ public class BoxInternetService implements Surveillable, Exportable, Serializabl
         }
         if ("Non attribuée".equals(appareil.getAdresseIp())) {
             appareil.setAdresseIp(genererAdresseIp());
-        } else if (adresseIpEstUtilisee(appareil.getAdresseIp())) {
-            throw new IllegalArgumentException("L'adresse IP " + appareil.getAdresseIp() + " est déjà attribuée.");
+        } else {
+            validerIpDansSousReseau(appareil.getAdresseIp());
+            if (adresseIpEstUtilisee(appareil.getAdresseIp())) {
+                throw new IllegalArgumentException("L'adresse IP " + appareil.getAdresseIp() + " est déjà attribuée.");
+            }
         }
         appareils.put(mac, appareil);
         notifierEcouteurs(new BoxEvent(
@@ -170,6 +173,33 @@ public class BoxInternetService implements Surveillable, Exportable, Serializabl
                 "Priorité de " + appareil.getNom() + " définie à " + appareil.calculerPrioriteReseau()));
     }
 
+    public synchronized void modifierAppareil(String adresseMac, String nouveauNom, String nouvelleIp,
+                                                double nouveauQuota, boolean economieDonnees) {
+        AppareilConnecte appareil = obtenirAppareil(adresseMac);
+        if (nouveauNom == null || nouveauNom.isBlank()) {
+            throw new IllegalArgumentException("Le nom de l'appareil ne peut pas être vide.");
+        }
+        if (nouveauQuota <= 0) {
+            throw new IllegalArgumentException("Le quota maximal doit être strictement positif.");
+        }
+        if (nouvelleIp != null && !nouvelleIp.isBlank() && !"Non attribuée".equals(nouvelleIp.trim())) {
+            String ip = nouvelleIp.trim();
+            AppareilConnecte.validerAdresseIp(ip);
+            validerIpDansSousReseau(ip);
+            boolean utiliseeParAutre = appareils.values().stream()
+                    .anyMatch(a -> !a.getAdresseMac().equals(appareil.getAdresseMac()) && ip.equals(a.getAdresseIp()));
+            if (utiliseeParAutre) {
+                throw new IllegalArgumentException("L'adresse IP " + ip + " est déjà attribuée à un autre appareil.");
+            }
+            appareil.setAdresseIp(ip);
+        }
+        appareil.setNom(nouveauNom.trim());
+        appareil.setQuotaMoMax(nouveauQuota);
+        if (appareil instanceof Smartphone smartphone) {
+            smartphone.setModeEconomieDonnees(economieDonnees);
+        }
+    }
+
     /**
      * Simule un tick de trafic réseau proportionnel au débit effectif (influencé par la priorité QoS).
      */
@@ -182,7 +212,6 @@ public class BoxInternetService implements Surveillable, Exportable, Serializabl
             double facteur = 0.2 + random.nextDouble() * 0.8;
             double deltaMo = (appareil.getDebitEffectifMbps() / 80.0) * facteur * Math.max(1, secondesEcoulees);
             try {
-                double consoAvant = appareil.getConsommationMo();
                 appareil.ajouterConsommation(deltaMo);
                 mettreAJourSessionActive(appareil.getAdresseMac(), deltaMo);
                 if (!etaitProcheAvant && appareil.isProcheQuota()) {
@@ -280,6 +309,25 @@ public class BoxInternetService implements Surveillable, Exportable, Serializabl
         }
     }
 
+    private void validerIpDansSousReseau(String ip) {
+        if (ip.equals(adresseIpPasserelle)) {
+            throw new IllegalArgumentException(
+                    "L'adresse IP " + ip + " est réservée à la passerelle de la box.");
+        }
+        if (adresseIpPasserelle != null && adresseIpPasserelle.contains(".")) {
+            String prefixeBox = adresseIpPasserelle.substring(0, adresseIpPasserelle.lastIndexOf('.') + 1);
+            if (!ip.startsWith(prefixeBox)) {
+                throw new IllegalArgumentException(
+                        "L'adresse IP " + ip + " est hors du sous-réseau de la box (" + prefixeBox + "x).");
+            }
+            int dernierOctet = Integer.parseInt(ip.substring(ip.lastIndexOf('.') + 1));
+            if (dernierOctet == 0 || dernierOctet == 255) {
+                throw new IllegalArgumentException(
+                        "L'adresse IP " + ip + " est une adresse réseau ou de diffusion invalide.");
+            }
+        }
+    }
+
     private boolean adresseIpEstUtilisee(String ip) {
         return appareils.values().stream()
                 .anyMatch(a -> ip.equals(a.getAdresseIp()));
@@ -322,6 +370,28 @@ public class BoxInternetService implements Surveillable, Exportable, Serializabl
         sb.append(String.format("  \"ssidWifi\": \"%s\",\n", ssidWifi));
         sb.append(String.format("  \"passerelle\": \"%s\",\n", adresseIpPasserelle));
         sb.append(String.format("  \"capaciteMax\": %d,\n", capaciteMax));
+        sb.append("  \"appareils\": [\n");
+        List<AppareilConnecte> listeAppareils = getListeAppareils();
+        for (int i = 0; i < listeAppareils.size(); i++) {
+            AppareilConnecte a = listeAppareils.get(i);
+            sb.append(String.format(Locale.US,
+                    "    {\"id\":\"%s\",\"nom\":\"%s\",\"type\":\"%s\",\"mac\":\"%s\",\"ip\":\"%s\",\"statut\":\"%s\",\"consommationMo\":%.2f,\"quotaMoMax\":%.2f,\"priorite\":%d,\"debitEffectifMbps\":%.2f}",
+                    a.getId(),
+                    a.getNom().replace("\"", "\\\""),
+                    a.getTypeAppareil().replace("\"", "\\\""),
+                    a.getAdresseMac(),
+                    a.getAdresseIp(),
+                    a.getStatut().GetLibelle(),
+                    a.getConsommationMo(),
+                    a.getQuotaMoMax(),
+                    a.calculerPrioriteReseau(),
+                    a.getDebitEffectifMbps()));
+            if (i < listeAppareils.size() - 1) {
+                sb.append(",");
+            }
+            sb.append("\n");
+        }
+        sb.append("  ],\n");
         sb.append("  \"sessions\": [\n");
         for (int i = 0; i < historiqueSessions.size(); i++) {
             sb.append("    ").append(historiqueSessions.get(i).exporterJson());

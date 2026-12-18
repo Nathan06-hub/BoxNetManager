@@ -64,14 +64,27 @@ public class BoxController {
     }
 
     public void ajouterAppareil(String type, String nom, String mac, String ip, double quotaMo) {
+        ajouterAppareil(type, nom, mac, ip, quotaMo, false);
+    }
+
+    public void ajouterAppareil(String type, String nom, String mac, String ip, double quotaMo, boolean economieDonnees) {
         AppareilConnecte appareil;
         switch (type) {
             case "Ordinateur" -> appareil = new Ordinateur(nom, mac, ip, quotaMo);
-            case "Smartphone" -> appareil = new Smartphone(nom, mac, ip, quotaMo);
+            case "Smartphone" -> appareil = new Smartphone(nom, mac, ip, quotaMo, economieDonnees);
             case "Objet Connecté (IoT)" -> appareil = new ObjetConnecte(nom, mac, ip, quotaMo);
             default -> throw new IllegalArgumentException("Type d'appareil inconnu : " + type);
         }
         service.ajouterAppareil(appareil);
+    }
+
+    public void basculerEconomieDonnees(String mac) {
+        AppareilConnecte appareil = service.obtenirAppareil(mac);
+        if (appareil instanceof Smartphone smartphone) {
+            smartphone.setModeEconomieDonnees(!smartphone.isModeEconomieDonnees());
+        } else {
+            throw new IllegalArgumentException("Le mode économie de données s'applique uniquement aux smartphones.");
+        }
     }
 
     public void connecterAppareil(String mac) {
@@ -96,6 +109,10 @@ public class BoxController {
 
     public void modifierPriorite(String mac, int priorite) {
         service.modifierPriorite(mac, priorite);
+    }
+
+    public void modifierAppareil(String mac, String nom, String ip, double quota, boolean economieDonnees) {
+        service.modifierAppareil(mac, nom, ip, quota, economieDonnees);
     }
 
     public List<AppareilConnecte> rechercherAppareils(String critere, String typeFiltre, StatutAppareil statutFiltre) {
